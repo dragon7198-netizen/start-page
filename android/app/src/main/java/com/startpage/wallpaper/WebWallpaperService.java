@@ -84,7 +84,8 @@ public class WebWallpaperService extends WallpaperService {
             int hash = url.indexOf('#');
             if (hash >= 0) url = url.substring(0, hash);
             String token = prefs.getString(KEY_TOKEN, "");
-            String dd = prefs.getString(KEY_DDAYS, "[]");
+            // D-day는 투두이스트 'D-day' 프로젝트에서 불러오므로, 예전에 앱에서 적은 태블릿 전용 D-day는 비움
+            String dd = "[]";
             StringBuilder h = new StringBuilder();
             if (!token.isEmpty()) h.append("token=").append(token);
             if (h.length() > 0) h.append('&');
