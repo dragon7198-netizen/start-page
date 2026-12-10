@@ -519,7 +519,7 @@ html.wall .row .quiz { grid-column: auto; grid-row: auto; }
       </nav>
     </div>
     <div class="dd-panel" id="dd-panel" hidden>
-      <p>중요한 날을 적어 두면 시계 아래에 남은 날이 보여요. 이 브라우저에만 저장돼요.</p>
+      <p>중요한 날을 적어 두면 시계 아래에 남은 날이 보여요. 여기 적은 건 이 브라우저에만 저장돼요. PC와 태블릿에 같이 보이게 하려면 투두이스트 'D-day' 프로젝트에 기한을 정해 할 일을 추가하세요.</p>
       <ul class="dd-list" id="dd-list"></ul>
       <form class="dd-form" id="dd-form">
         <input type="text" id="dd-name" placeholder="이름 (예: 국시 필기)" aria-label="D-day 이름" maxlength="20" required>
@@ -770,11 +770,17 @@ html.wall .row .quiz { grid-column: auto; grid-row: auto; }
     var n = dayNum(ymd) - dayNum(todaySeoul());
     return n === 0 ? "D-DAY" : n > 0 ? "D-" + n : "D+" + (-n);
   }
+  /* 투두이스트 'D-day' 프로젝트에서 불러온 D-day (PC·태블릿 공통). 빠르게 보이도록 마지막 값을 저장해 둠 */
+  var TDDKEY = "startpage-ddays-todoist", tdDdays = [];
+  try { tdDdays = JSON.parse(localStorage.getItem(TDDKEY) || "[]"); } catch (e) { tdDdays = []; }
   function renderDday() {
     ddays.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
     var box = $("dday"); box.innerHTML = "";
     var today = todaySeoul();
-    ddays.forEach(function (d) {
+    var seen = {};
+    ddays.concat(tdDdays).filter(function (d) {
+      var k = d.name + "|" + d.date; if (seen[k]) return false; seen[k] = true; return true;
+    }).sort(function (a, b) { return a.date < b.date ? -1 : 1; }).forEach(function (d) {
       var it = el("span", "dd-item" + (d.date < today ? " past" : ""));
       it.append(el("b", null, dlabel(d.date)), el("span", null, d.name));
       box.appendChild(it);
@@ -901,10 +907,34 @@ html.wall .row .quiz { grid-column: auto; grid-row: auto; }
     $("td-local-label").hidden = !(tdToken && todos.length);
   }
 
+  /* 투두이스트에서 이름이 'D-day'(또는 '디데이')인 프로젝트를 찾아, 그 안의 기한 있는 일을 D-day로 보여 줌.
+     이 프로젝트의 일은 '오늘의 할 일' 목록에는 넣지 않음 */
+  var ddProjectId = null;
+  function isDdName(n) { n = String(n || "").replace(/\s/g, "").toLowerCase(); return n === "d-day" || n === "dday" || n === "디데이"; }
+  function loadTdDdays() {
+    return tdFetch("/projects?limit=200").then(function (d) {
+      var p = listOf(d).filter(function (x) { return isDdName(x.name); })[0];
+      ddProjectId = p ? String(p.id) : null;
+      if (!p) return [];
+      return tdFetch("/tasks?project_id=" + encodeURIComponent(p.id) + "&limit=200").then(function (t) {
+        return listOf(t).filter(function (x) { return x.due && x.due.date; })
+          .map(function (x) { return { name: String(x.content).slice(0, 20), date: x.due.date.slice(0, 10) }; });
+      });
+    }).then(function (list) {
+      tdDdays = list;
+      try { localStorage.setItem(TDDKEY, JSON.stringify(list)); } catch (e) {}
+      renderDday();
+    }).catch(function (e) { if (e.message === "auth") throw e; });
+  }
+
   function loadRemote() {
-    if (!tdToken) { remote = []; remoteState = "idle"; renderRemote(); return Promise.resolve(); }
+    if (!tdToken) {
+      remote = []; remoteState = "idle"; renderRemote();
+      tdDdays = []; try { localStorage.removeItem(TDDKEY); } catch (e) {} renderDday();
+      return Promise.resolve();
+    }
     remoteState = "loading"; renderRemote();
-    return tdFetch("/tasks/filter?query=" + encodeURIComponent("today | overdue") + "&limit=100")
+    return loadTdDdays().then(function () { return tdFetch("/tasks/filter?query=" + encodeURIComponent("today | overdue") + "&limit=100"); })
       .catch(function (e) {
         if (e.message === "auth") throw e;
         // 필터 요청이 안 되면 전체 목록에서 오늘까지 기한인 것만 고릅니다.
@@ -914,7 +944,7 @@ html.wall .row .quiz { grid-column: auto; grid-row: auto; }
         });
       })
       .then(function (d) {
-        remote = listOf(d).sort(function (a, b) {
+        remote = listOf(d).filter(function (t) { return !ddProjectId || String(t.project_id) !== ddProjectId; }).sort(function (a, b) {
           var da = a.due && a.due.date || "", db = b.due && b.due.date || "";
           return da < db ? -1 : da > db ? 1 : (b.priority || 0) - (a.priority || 0);
         });
