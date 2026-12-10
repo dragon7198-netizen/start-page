@@ -563,6 +563,9 @@ html.wall .hd-btn { display: none !important; }
 .qz-done-t { margin: 0 0 8px; font-size: 1.3rem; font-weight: 800; color: var(--ink); }
 .qz-done-s { margin: 0; font-size: 0.82rem; color: var(--muted); }
 .quiz.end .qz-cat, .quiz.end .qz-q, .quiz.end .qz-choices, .quiz.end .qz-exp { display: none; }
+/* 초: 분 오른쪽 아래에 오전/오후와 같은 크기의 회색 글씨 (배경화면에서는 숨김) */
+.clock strong .sec { margin-left: 10px; font-size: 0.24em; font-style: normal; font-weight: 800; letter-spacing: 0.02em; color: var(--muted); font-variant-numeric: tabular-nums; }
+html.wall .clock strong .sec { display: none; }
 </style>
 </head>
 <body>
@@ -577,7 +580,7 @@ html.wall .hd-btn { display: none !important; }
           <span class="cal-w" id="cal-w">목요일</span>
         </div>
         <div>
-        <h1 class="clock"><strong id="time"><small id="ap">오전</small><b id="hm">12:01</b></strong><span id="date">2026년 11월 23일 월요일</span></h1>
+        <h1 class="clock"><strong id="time"><small id="ap">오전</small><b id="hm">12:01</b><i class="sec" id="ss" aria-hidden="true">00</i></strong><span id="date">2026년 11월 23일 월요일</span></h1>
         <div class="dday" id="dday"></div>
         <div class="ddp" id="ddp" hidden>
           <div class="ddp-grid" id="ddp-grid" role="img"></div>
@@ -715,9 +718,12 @@ html.wall .hd-btn { display: none !important; }
     new Intl.DateTimeFormat("ko-KR", { timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).formatToParts(now).forEach(function (x) { t[x.type] = x.value; });
     document.getElementById("ap").textContent = t.dayPeriod || "";
     document.getElementById("hm").textContent = t.hour + ":" + t.minute;
+    var sec = now.getSeconds(); document.getElementById("ss").textContent = (sec < 10 ? "0" : "") + sec;
   }
   tick();
-  setInterval(tick, 20000);
+  /* 초까지 보이도록 1초마다 (다음 초가 바뀌는 순간에 맞춰 시작) */
+  var wallMode = document.documentElement.classList.contains("wall");
+  setTimeout(function () { tick(); setInterval(tick, wallMode ? 20000 : 1000); }, 1000 - (Date.now() % 1000));
 
   /* 검색 */
   var q = document.getElementById("q"), eng = document.getElementById("eng"), go = document.getElementById("go");
