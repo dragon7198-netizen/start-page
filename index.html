@@ -14,10 +14,18 @@
   var q = location.search, h = location.hash;
   if (/[?&]wall\b/.test(q)) document.documentElement.className += " wall";
   var m = h.match(/token=([A-Za-z0-9]+)/);
-  if (m) {
-    try { localStorage.setItem("startpage-todoist-token", m[1]); } catch (e) {}
-    try { history.replaceState(null, "", location.pathname + q); } catch (e) {}
+  if (m) { try { localStorage.setItem("startpage-todoist-token", m[1]); } catch (e) {} }
+  /* 배경화면 앱이 보내 주는 D-day 목록(#dd=...): 이 기기에만 저장 */
+  var d = h.match(/[#&]dd=([^&]*)/);
+  if (d) {
+    try {
+      var list = JSON.parse(decodeURIComponent(d[1]));
+      if (Array.isArray(list)) localStorage.setItem("startpage-ddays", JSON.stringify(list.filter(function (x) {
+        return x && typeof x.name === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x.date);
+      }).map(function (x) { return { name: x.name.slice(0, 20), date: x.date }; })));
+    } catch (e) {}
   }
+  if (m || d) { try { history.replaceState(null, "", location.pathname + q); } catch (e) {} }
 })();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -461,7 +469,7 @@ a:focus-visible, input:focus-visible, select:focus-visible, button:focus-visible
    스크롤 없이 한 화면에 들어오게 합니다. 위는 상태 표시줄, 아래는 앱 아이콘 자리로 비워 둡니다. */
 html.wall { font-size: 17px; }
 html.wall body { height: 100vh; min-height: 0; overflow: hidden; }
-html.wall .search, html.wall .links, html.wall .dd-panel, html.wall .td-add,
+html.wall .search, html.wall .dd-panel, html.wall .td-add,
 html.wall #td-connect, html.wall #td-clear, html.wall .td-panel, html.wall .td-memo,
 html.wall .foot, html.wall .dd-edit { display: none !important; }
 /* 배경화면 앱은 화면 밖에서 그린 그림을 옮겨 붙이는 방식이라, 등장 효과·움직임이 있으면 일부가 찌그러져 보일 수 있어 모두 끔 */

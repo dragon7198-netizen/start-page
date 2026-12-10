@@ -3,6 +3,8 @@ package com.startpage.wallpaper;
 import android.annotation.SuppressLint;
 import android.content.SharedPreferences;
 import android.graphics.Canvas;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -13,6 +15,7 @@ import android.view.MotionEvent;
 import android.view.SurfaceHolder;
 import android.view.View;
 import android.webkit.WebSettings;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
@@ -21,6 +24,7 @@ public class WebWallpaperService extends WallpaperService {
     static final String PREFS = "settings";
     static final String KEY_URL = "url";
     static final String KEY_TOKEN = "token";
+    static final String KEY_DDAYS = "ddays"; // [{"name":..,"date":"yyyy-mm-dd"}]
     static final String DEFAULT_URL = "https://dragon7198-netizen.github.io/start-page/?wall";
 
     @Override public Engine onCreateEngine() { return new WebEngine(); }
@@ -43,7 +47,7 @@ public class WebWallpaperService extends WallpaperService {
         @SuppressLint("SetJavaScriptEnabled")
         @Override public void onCreate(SurfaceHolder holder) {
             super.onCreate(holder);
-            setTouchEventsEnabled(false); // 탭은 onCommand로만 받음(홈 화면 넘기기와 충돌 방지)
+            setTouchEventsEnabled(true); // 짧게 톡 누른 것만 탭으로 처리(밀기는 홈 화면 넘기기로 둠)
             prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
             prefs.registerOnSharedPreferenceChangeListener(this);
             web = new WebView(WebWallpaperService.this);
@@ -54,6 +58,18 @@ public class WebWallpaperService extends WallpaperService {
             s.setDomStorageEnabled(true);
             web.setWebViewClient(new WebViewClient() {
                 @Override public void onPageFinished(WebView v, String u) { relayout(); fastUntil = SystemClock.uptimeMillis() + 2000; }
+                /** 바로가기 등 다른 사이트 링크는 배경화면 안이 아니라 브라우저 앱에서 열기 */
+                @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                    Uri target = r.getUrl();
+                    Uri home = Uri.parse(prefs.getString(KEY_URL, DEFAULT_URL));
+                    if (target.getHost() != null && target.getHost().equals(home.getHost())) return false;
+                    try {
+                        Intent i = new Intent(Intent.ACTION_VIEW, target);
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
+                    } catch (Exception ignored) {}
+                    return true;
+                }
             });
             // 페이지를 불러오기 전에 화면 크기를 먼저 정해 둠(크기 0에서 그려진 부분이 찌그러지지 않도록)
             DisplayMetrics dm = getResources().getDisplayMetrics();
@@ -62,18 +78,22 @@ public class WebWallpaperService extends WallpaperService {
             web.loadUrl(currentUrl());
         }
 
-        /** 저장된 주소 + 토큰(# 뒤에 붙여서 서버로는 전송되지 않음). */
+        /** 저장된 주소 + 토큰·D-day(# 뒤에 붙여서 서버로는 전송되지 않음). */
         private String currentUrl() {
             String url = prefs.getString(KEY_URL, DEFAULT_URL);
-            String token = prefs.getString(KEY_TOKEN, "");
-            if (token.isEmpty()) return url;
             int hash = url.indexOf('#');
             if (hash >= 0) url = url.substring(0, hash);
-            return url + "#token=" + token;
+            String token = prefs.getString(KEY_TOKEN, "");
+            String dd = prefs.getString(KEY_DDAYS, "[]");
+            StringBuilder h = new StringBuilder();
+            if (!token.isEmpty()) h.append("token=").append(token);
+            if (h.length() > 0) h.append('&');
+            h.append("dd=").append(Uri.encode(dd));
+            return url + "#" + h;
         }
 
         @Override public void onSharedPreferenceChanged(SharedPreferences p, String key) {
-            if ((KEY_URL.equals(key) || KEY_TOKEN.equals(key)) && web != null) web.loadUrl(currentUrl());
+            if ((KEY_URL.equals(key) || KEY_TOKEN.equals(key) || KEY_DDAYS.equals(key)) && web != null) web.loadUrl(currentUrl());
         }
 
         @Override public void onSurfaceChanged(SurfaceHolder holder, int format, int w, int h) {
@@ -91,19 +111,40 @@ public class WebWallpaperService extends WallpaperService {
             else { web.onPause(); }
         }
 
-        @Override public Bundle onCommand(String action, int x, int y, int z, Bundle extras, boolean resultRequested) {
-            if ("android.wallpaper.tap".equals(action) && web != null) {
-                long t = SystemClock.uptimeMillis();
-                MotionEvent down = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0);
-                MotionEvent up = MotionEvent.obtain(t, t + 50, MotionEvent.ACTION_UP, x, y, 0);
-                web.dispatchTouchEvent(down);
-                web.dispatchTouchEvent(up);
-                down.recycle(); up.recycle();
-                fastUntil = t + 1500;
-                handler.removeCallbacks(loop);
-                if (visible) handler.post(loop);
+        private float downX, downY; private long downTime, lastTap;
+
+        @Override public void onTouchEvent(MotionEvent e) {
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    downX = e.getX(); downY = e.getY(); downTime = e.getEventTime(); break;
+                case MotionEvent.ACTION_UP:
+                    float slop = 12 * getResources().getDisplayMetrics().density;
+                    if (Math.abs(e.getX() - downX) < slop && Math.abs(e.getY() - downY) < slop
+                            && e.getEventTime() - downTime < 400) tap(downX, downY);
+                    break;
             }
+        }
+
+        /** 홈 화면 앱이 따로 보내 주는 탭 신호(위의 터치와 겹치면 한 번만 처리) */
+        @Override public Bundle onCommand(String action, int x, int y, int z, Bundle extras, boolean resultRequested) {
+            if ("android.wallpaper.tap".equals(action)) tap(x, y);
             return null;
+        }
+
+        /** 누른 자리에 있는 버튼·링크·체크박스를 페이지 안에서 직접 눌러 줌 */
+        private void tap(float x, float y) {
+            long now = SystemClock.uptimeMillis();
+            if (web == null || now - lastTap < 350) return;
+            lastTap = now;
+            float d = getResources().getDisplayMetrics().density;
+            String js = "(function(){var el=document.elementFromPoint(" + (x / d) + "," + (y / d) + ");"
+                    + "if(!el)return;var t=el.closest('a,button,input,label,select,summary')||el;"
+                    + "if(t.tagName==='A'&&t.target==='_blank'){location.href=t.href;return;}"
+                    + "t.click();})()";
+            web.evaluateJavascript(js, null);
+            fastUntil = now + 1500;
+            handler.removeCallbacks(loop);
+            if (visible) handler.post(loop);
         }
 
         private void relayout() {
