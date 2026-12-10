@@ -1,0 +1,25 @@
+name: 배경화면 앱 빌드
+on:
+  push:
+    branches: [main]
+    paths: ["android/**", ".github/workflows/build-wallpaper-app.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.11.1" }
+      - name: APK 만들기
+        run: gradle -p android assembleDebug --no-daemon
+      - name: 릴리스에 올리기
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk start-page-wallpaper.apk
+          gh release delete wallpaper-app -y --cleanup-tag || true
+          gh release create wallpaper-app start-page-wallpaper.apk --title "시작 페이지 배경화면 앱" --notes "태블릿에서 start-page-wallpaper.apk 를 눌러 내려받아 설치하세요."
