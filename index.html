@@ -901,7 +901,8 @@ html.wall .hd-btn { display: none !important; }
     var list = allDdays(), today = todaySeoul(), t = null;
     if (prog.key) t = list.filter(function (d) { return ddKey(d) === prog.key; })[0];
     if (!t) t = list.filter(function (d) { return d.start; })[0];
-    if (!t) t = list.filter(function (d) { return /국시/.test(d.name) && d.date >= today; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; })[0];
+    /* 아무것도 고르지 않았으면 오늘 이후 가장 가까운 D-day */
+    if (!t) t = list.filter(function (d) { return d.date >= today; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; })[0];
     return t || null;
   }
   function progStart(t) { return (prog.key === ddKey(t) && prog.start) || t.start || null; }
