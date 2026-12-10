@@ -483,6 +483,7 @@ html.wall .cal-d { font-size: 3.7rem; }
 html.wall .cal-m, html.wall .cal-w { font-size: 0.9rem; }
 html.wall .row { min-height: 0; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr) 330px; grid-template-rows: minmax(0, 1fr); }
 html.wall .row > .card { min-height: 0; overflow: hidden; }
+html.wall .next { margin-top: 18px; } /* 주간 예보를 미세먼지 바로 아래로 (카드 맨 아래에 붙지 않게) */
 html.wall .row .quiz { grid-column: auto; grid-row: auto; }
 @media (max-width: 1099px) {
   /* 세로로 세웠을 때: 위에 할 일 | 날씨, 아래에 퀴즈 */
@@ -1121,6 +1122,13 @@ html.wall .row .quiz { grid-column: auto; grid-row: auto; }
       qsave(); renderQuiz();
     }
   }, 60000);
+  // 배경화면 앱이 화면에 다시 보일 때 부르는 함수: 안 보이는 동안 멈춰 있던 시계·날씨·투두이스트를 한 번에 새로 고침
+  window.__wallTick = tick;
+  window.__wallRefresh = function () {
+    tick(); loadWeather(); loadAir();
+    if (tdToken) loadRemote();
+  };
+
   // 배경화면 모드: 페이지 수정본이 태블릿에도 반영되도록 6시간마다 새로 불러옵니다.
   if (document.documentElement.classList.contains("wall")) {
     setTimeout(function () { location.reload(); }, 6 * 3600000);

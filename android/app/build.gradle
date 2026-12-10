@@ -6,8 +6,8 @@ android {
         applicationId "com.startpage.homewallpaper"
         minSdk 29
         targetSdk 35
-        versionCode 6
-        versionName "1.5"
+        versionCode 7
+        versionName "1.6"
     }
     // 깃허브 빌드에서는 캐시해 둔 같은 서명 키를 써서, 업데이트를 지우지 않고 덮어 설치할 수 있게 함
     def ciKey = rootProject.file("../ci-signing/wallpaper.keystore")

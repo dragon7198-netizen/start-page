@@ -35,12 +35,12 @@ public class WebWallpaperService extends WallpaperService {
         private SharedPreferences prefs;
         private boolean visible;
         private int width, height;
-        private long fastUntil; // 터치 직후 잠깐 빠르게 다시 그리기
+        private long fastUntil, hiddenAt; // 터치 직후 잠깐 빠르게 다시 그리기
 
         private final Runnable loop = new Runnable() {
             @Override public void run() {
                 drawFrame();
-                if (visible) handler.postDelayed(this, SystemClock.uptimeMillis() < fastUntil ? 33 : 1000);
+                if (visible) handler.postDelayed(this, SystemClock.uptimeMillis() < fastUntil ? 33 : 10000);
             }
         };
 
@@ -108,8 +108,19 @@ public class WebWallpaperService extends WallpaperService {
         @Override public void onVisibilityChanged(boolean v) {
             visible = v;
             handler.removeCallbacks(loop);
-            if (v) { web.onResume(); web.resumeTimers(); handler.post(loop); }
-            else { web.onPause(); }
+            if (v) {
+                web.onResume(); web.resumeTimers();
+                // 5분 넘게 안 보였으면 시계·날씨·할 일을 한 번에 새로 불러옴
+                if (hiddenAt > 0 && SystemClock.uptimeMillis() - hiddenAt > 5 * 60000)
+                    web.evaluateJavascript("window.__wallRefresh && window.__wallRefresh()", null);
+                else web.evaluateJavascript("window.__wallTick && window.__wallTick()", null); // 시계만 바로 맞춤
+                fastUntil = SystemClock.uptimeMillis() + 1500; // 시계가 바로 맞춰지도록 잠깐 빠르게 그림
+                handler.post(loop);
+            } else {
+                // 안 보일 때는 그리기뿐 아니라 페이지 안의 타이머(데이터 불러오기)도 멈춤
+                hiddenAt = SystemClock.uptimeMillis();
+                web.onPause(); web.pauseTimers();
+            }
         }
 
         private float downX, downY; private long downTime, lastTap;
