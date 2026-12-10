@@ -15,6 +15,8 @@ import android.view.MotionEvent;
 import android.view.SurfaceHolder;
 import android.view.View;
 import android.webkit.WebSettings;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -33,7 +35,7 @@ public class WebWallpaperService extends WallpaperService {
         private final Handler handler = new Handler(Looper.getMainLooper());
         private WebView web;
         private SharedPreferences prefs;
-        private boolean visible;
+        private boolean visible, destroyed;
         private int width, height;
         private long fastUntil, hiddenAt; // 터치 직후 잠깐 빠르게 다시 그리기
 
@@ -50,6 +52,12 @@ public class WebWallpaperService extends WallpaperService {
             setTouchEventsEnabled(true); // 짧게 톡 누른 것만 탭으로 처리(밀기는 홈 화면 넘기기로 둠)
             prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
             prefs.registerOnSharedPreferenceChangeListener(this);
+            createWeb();
+        }
+
+        /** 배경화면용 웹 화면을 만들고 페이지를 불러옴 */
+        @SuppressLint("SetJavaScriptEnabled")
+        private void createWeb() {
             web = new WebView(WebWallpaperService.this);
             web.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
             web.setBackgroundColor(0xff0a0a0a);
@@ -58,6 +66,19 @@ public class WebWallpaperService extends WallpaperService {
             s.setDomStorageEnabled(true);
             web.setWebViewClient(new WebViewClient() {
                 @Override public void onPageFinished(WebView v, String u) { relayout(); fastUntil = SystemClock.uptimeMillis() + 2000; }
+                /** 웹 엔진(페이지를 그리는 부분)이 멈추거나 업데이트로 꺼지면, 새로 만들어 다시 띄움 */
+                @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+                    if (v == web) { web = null; handler.post(WebEngine.this::recreateWeb); }
+                    try { v.destroy(); } catch (Exception ignored) {}
+                    return true; // true = 앱 전체가 꺼지지 않게 함
+                }
+                /** 인터넷이 없어 페이지를 못 불러오면 1분 뒤 다시 시도 */
+                @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
+                    if (r.isForMainFrame()) {
+                        handler.removeCallbacks(retryLoad);
+                        handler.postDelayed(retryLoad, 60000);
+                    }
+                }
                 /** 바로가기 등 다른 사이트 링크는 배경화면 안이 아니라 브라우저 앱에서 열기 */
                 @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                     Uri target = r.getUrl();
@@ -72,11 +93,24 @@ public class WebWallpaperService extends WallpaperService {
                 }
             });
             // 페이지를 불러오기 전에 화면 크기를 먼저 정해 둠(크기 0에서 그려진 부분이 찌그러지지 않도록)
-            DisplayMetrics dm = getResources().getDisplayMetrics();
-            width = dm.widthPixels; height = dm.heightPixels;
+            if (width == 0 || height == 0) {
+                DisplayMetrics dm = getResources().getDisplayMetrics();
+                width = dm.widthPixels; height = dm.heightPixels;
+            }
             relayout();
             web.loadUrl(currentUrl());
         }
+
+        private void recreateWeb() {
+            if (destroyed || web != null) return;
+            createWeb();
+            fastUntil = SystemClock.uptimeMillis() + 3000;
+            if (visible) { handler.removeCallbacks(loop); handler.post(loop); }
+        }
+
+        private final Runnable retryLoad = new Runnable() {
+            @Override public void run() { if (web != null) web.loadUrl(currentUrl()); }
+        };
 
         /** 저장된 주소 + 토큰·D-day(# 뒤에 붙여서 서버로는 전송되지 않음). */
         private String currentUrl() {
@@ -98,6 +132,7 @@ public class WebWallpaperService extends WallpaperService {
         }
 
         @Override public void onSurfaceChanged(SurfaceHolder holder, int format, int w, int h) {
+            // (web이 잠깐 없을 때도 안전하도록 relayout 안에서 확인함)
             super.onSurfaceChanged(holder, format, w, h);
             width = w; height = h;
             relayout();
@@ -108,6 +143,7 @@ public class WebWallpaperService extends WallpaperService {
         @Override public void onVisibilityChanged(boolean v) {
             visible = v;
             handler.removeCallbacks(loop);
+            if (web == null) return;
             if (v) {
                 web.onResume(); web.resumeTimers();
                 // 5분 넘게 안 보였으면 시계·날씨·할 일을 한 번에 새로 불러옴
@@ -187,7 +223,9 @@ public class WebWallpaperService extends WallpaperService {
         }
 
         @Override public void onDestroy() {
+            destroyed = true;
             handler.removeCallbacks(loop);
+            handler.removeCallbacks(retryLoad);
             if (prefs != null) prefs.unregisterOnSharedPreferenceChangeListener(this);
             if (web != null) { web.destroy(); web = null; }
             super.onDestroy();
