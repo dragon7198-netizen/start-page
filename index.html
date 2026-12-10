@@ -528,19 +528,6 @@ html.wall .hd-btn { display: none !important; }
 .hilo { margin: 10px 0 8px; }
 .next { line-height: 1.45; }
 
-/* ── 퀴즈 잔디 기록 (최근 26주) ── */
-/* 이전·다음 버튼 사이 가운데에 놓음 */
-.qz-nav { align-items: flex-end; }
-.qz-log { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; overflow: hidden; }
-.qz-grid { display: grid; grid-template-rows: repeat(7, 7px); grid-auto-flow: column; grid-auto-columns: 7px; gap: 2px; }
-.qz-grid i, .qz-legend i { display: block; width: 7px; height: 7px; border-radius: 2px; background: rgba(255, 255, 255, .06); }
-.qz-grid i.x { background: transparent; }
-.qz-grid i.l1, .qz-legend i.l1 { background: rgba(159, 201, 173, .32); }
-.qz-grid i.l2, .qz-legend i.l2 { background: rgba(159, 201, 173, .6); }
-.qz-grid i.l3, .qz-legend i.l3 { background: var(--good); }
-.qz-grid i.today { outline: 1px solid var(--line-strong); outline-offset: 1px; }
-.qz-legend { display: flex; align-items: center; gap: 3px; font-size: 0.68rem; color: var(--faint); letter-spacing: 0.04em; white-space: nowrap; }
-.qz-legend span { margin-right: 5px; }
 .qz-nav { padding-top: 10px; }
 .qz-choices button { padding: 6px 14px; }
 .next li.head { display: none; }
@@ -552,6 +539,30 @@ html.wall .hd-btn { display: none !important; }
 .hilo { margin: 8px 0 4px; }
 .next { padding-top: 8px; }
 .hours li { font-size: 0.7rem; }
+/* ── D-day 진행 막대: 시작일부터 D-day까지 지나온 비율 (한 칸 = 1%, 2줄 × 50칸) ── */
+.ddp { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.dday { margin-top: 4px; }
+.dd-edit { padding: 1px 10px; }
+.ddp[hidden] { display: none; }
+.ddp-grid { display: grid; grid-template-columns: repeat(50, 5px); grid-template-rows: repeat(2, 5px); gap: 1.5px; }
+.ddp-grid i { display: block; width: 5px; height: 5px; border-radius: 1px; background: rgba(255, 255, 255, .08); }
+.ddp-grid i.on { background: var(--muted); }
+.ddp-grid i.now { background: transparent; outline: 1px solid var(--gold); outline-offset: 0; }
+.ddp-t { font-size: 0.78rem; font-weight: 700; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ddp-t b { color: var(--ink); font-weight: 800; }
+.ddp-t.hint { font-weight: 500; color: var(--faint); }
+@media (max-width: 640px) { .ddp-grid { grid-template-columns: repeat(50, 4px); grid-template-rows: repeat(2, 4px); gap: 1.5px; } .ddp-grid i { width: 4px; height: 4px; } }
+.dd-star { font: inherit; padding: 0 4px; border: 0; background: transparent; color: var(--faint); cursor: pointer; font-size: 0.95rem; line-height: 1; }
+.dd-star.on { color: var(--gold); }
+.dd-list li .dd-star { flex: none; border: 0; padding: 0 4px; }
+.dd-prog { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; font-size: 0.8rem; color: var(--muted); }
+.dd-prog input { height: 32px; padding: 0 10px; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line-strong); border-radius: 4px; color-scheme: dark; }
+/* ── 퀴즈 완료 화면 (4번째 칸) ── */
+.qz-done { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px 0; }
+.qz-done[hidden] { display: none; }
+.qz-done-t { margin: 0 0 8px; font-size: 1.3rem; font-weight: 800; color: var(--ink); }
+.qz-done-s { margin: 0; font-size: 0.82rem; color: var(--muted); }
+.quiz.end .qz-cat, .quiz.end .qz-q, .quiz.end .qz-choices, .quiz.end .qz-exp { display: none; }
 </style>
 </head>
 <body>
@@ -568,6 +579,10 @@ html.wall .hd-btn { display: none !important; }
         <div>
         <h1 class="clock"><strong id="time"><small id="ap">오전</small><b id="hm">12:01</b></strong><span id="date">2026년 11월 23일 월요일</span></h1>
         <div class="dday" id="dday"></div>
+        <div class="ddp" id="ddp" hidden>
+          <div class="ddp-grid" id="ddp-grid" role="img"></div>
+          <span class="ddp-t" id="ddp-t"></span>
+        </div>
         </div>
       </div>
       <nav class="links" aria-label="바로가기">
@@ -585,6 +600,10 @@ html.wall .hd-btn { display: none !important; }
     <div class="dd-panel" id="dd-panel" hidden>
       <p id="dd-help">중요한 날을 적어 두면 시계 아래에 남은 날이 보여요.</p>
       <ul class="dd-list" id="dd-list"></ul>
+      <div class="dd-prog">
+        <span id="dd-prog-l">진행 막대: ☆를 눌러 고른 D-day의 시작일</span>
+        <input type="date" id="dd-start" aria-label="진행 막대 시작일">
+      </div>
       <form class="dd-form" id="dd-form">
         <input type="text" id="dd-name" placeholder="이름 (예: 국시 필기)" aria-label="D-day 이름" maxlength="20" required>
         <input type="date" id="dd-date" aria-label="날짜" required>
@@ -611,7 +630,6 @@ html.wall .hd-btn { display: none !important; }
       <div class="td-actions">
         <span class="td-count" id="td-count"></span>
         <button type="button" id="td-connect">투두이스트 연결</button>
-        <button type="button" id="td-clear" class="hd-btn" title="완료한 일 지우기" aria-label="완료한 일 지우기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/></svg></button>
       </div>
     </div>
     <div class="td-panel" id="td-panel" hidden>
@@ -638,7 +656,7 @@ html.wall .hd-btn { display: none !important; }
       <textarea id="memo" aria-labelledby="memo-h" placeholder="잠깐 적어 둘 것을 써 두세요. 이 브라우저에 자동으로 저장돼요." maxlength="2000"></textarea>
     </div>
   </section>
-    <section class="card quiz" aria-labelledby="qz-h">
+    <section class="card quiz" id="qz-quiz" aria-labelledby="qz-h">
       <div class="qz-head">
         <h2 id="qz-h">오늘의 의학 퀴즈</h2>
         <span class="qz-score" id="qz-score"></span>
@@ -648,12 +666,12 @@ html.wall .hd-btn { display: none !important; }
       <h3 class="qz-q" id="qz-q"></h3>
       <div class="qz-choices" id="qz-choices" role="group" aria-labelledby="qz-q"></div>
       <p class="qz-exp" id="qz-exp" hidden></p>
+      <div class="qz-done" id="qz-done" hidden>
+        <p class="qz-done-t">오늘 퀴즈 완료</p>
+        <p class="qz-done-s" id="qz-done-s"></p>
+      </div>
       <div class="qz-nav">
         <button type="button" id="qz-prev">이전 문제</button>
-        <div class="qz-log">
-          <div class="qz-grid" id="qz-grid" role="img" aria-label="최근 6개월 퀴즈 기록"></div>
-          <div class="qz-legend" aria-hidden="true"><span>퀴즈 기록 · 6개월</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i></div>
-        </div>
         <button type="button" id="qz-next">다음 문제</button>
       </div>
     </section>
@@ -870,6 +888,69 @@ html.wall .hd-btn { display: none !important; }
   /* 투두이스트 'D-day' 프로젝트에서 불러온 D-day (PC·태블릿 공통). 빠르게 보이도록 마지막 값을 저장해 둠 */
   var TDDKEY = "startpage-ddays-todoist", tdDdays = [];
   try { tdDdays = JSON.parse(localStorage.getItem(TDDKEY) || "[]"); } catch (e) { tdDdays = []; }
+  /* 진행 막대 설정 (이 브라우저): 어떤 D-day를, 언제부터. 투두이스트 D-day면 할 일 설명에 '진행:시작일'로도 저장해 PC·태블릿이 같게 */
+  var PKEY = "startpage-dd-progress", prog = {};
+  try { prog = JSON.parse(localStorage.getItem(PKEY) || "{}") || {}; } catch (e) { prog = {}; }
+  function psave() { try { localStorage.setItem(PKEY, JSON.stringify(prog)); } catch (e) {} }
+  function ddKey(d) { return d.name + "|" + d.date; }
+  function allDdays() {
+    var seen = {};
+    return ddays.concat(tdDdays).filter(function (d) { var k = ddKey(d); if (seen[k]) return false; seen[k] = true; return true; });
+  }
+  function progTarget() {
+    var list = allDdays(), today = todaySeoul(), t = null;
+    if (prog.key) t = list.filter(function (d) { return ddKey(d) === prog.key; })[0];
+    if (!t) t = list.filter(function (d) { return d.start; })[0];
+    if (!t) t = list.filter(function (d) { return /국시/.test(d.name) && d.date >= today; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; })[0];
+    return t || null;
+  }
+  function progStart(t) { return (prog.key === ddKey(t) && prog.start) || t.start || null; }
+  function seoulMidnight(ymd) { var p = ymd.split("-"); return Date.UTC(+p[0], +p[1] - 1, +p[2]) - 9 * 3600000; }
+  function renderProgress() {
+    var t = progTarget(), box = $("ddp");
+    if (!t) { box.hidden = true; return; }
+    box.hidden = false;
+    var st = progStart(t), g = $("ddp-grid"), txt = $("ddp-t");
+    var pct = 0;
+    if (st && st < t.date) pct = Math.max(0, Math.min(100, (Date.now() - seoulMidnight(st)) / (seoulMidnight(t.date) - seoulMidnight(st)) * 100));
+    var full = Math.floor(pct);
+    g.innerHTML = "";
+    for (var i = 0; i < 100; i++) {
+      var c = el("i", i < full ? "on" : (i === full && st ? "now" : null));
+      g.appendChild(c);
+    }
+    g.setAttribute("aria-label", t.name + " 진행 " + pct.toFixed(1) + "%");
+    txt.innerHTML = "";
+    if (st) { txt.className = "ddp-t"; txt.append(t.name + " · ", el("b", null, pct.toFixed(1) + "%")); txt.title = st.replace(/-/g, ".") + " → " + t.date.replace(/-/g, "."); }
+    else { txt.className = "ddp-t hint"; txt.textContent = t.name + " · 편집에서 시작일을 정해 주세요"; }
+    $("dd-start").value = st || "";
+  }
+  function setProgress(t, start) {
+    var oldKey = prog.key;
+    prog = { key: ddKey(t), start: start || progStart(t) || null }; psave();
+    /* 투두이스트 D-day면 설명에도 기록(다른 D-day의 이전 기록은 지움) */
+    if (tdToken) {
+      tdDdays.forEach(function (d) {
+        var want = ddKey(d) === prog.key && prog.start ? "진행:" + prog.start : "";
+        var cur = d.start ? "진행:" + d.start : "";
+        if (want === cur) return;
+        var desc = (d.desc || "").replace(/진행:\d{4}-\d{2}-\d{2}/, "").trim();
+        desc = want ? (desc ? desc + "\n" + want : want) : desc;
+        d.start = want ? prog.start : null; d.desc = desc;
+        tdFetch("/tasks/" + encodeURIComponent(d.id), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ description: desc }) })
+          .catch(function () { $("dd-status").textContent = "투두이스트에 시작일을 저장하지 못했어요. 이 브라우저에는 저장됐어요."; });
+      });
+      try { localStorage.setItem(TDDKEY, JSON.stringify(tdDdays)); } catch (e) {}
+    }
+    renderDday();
+  }
+  $("dd-start").addEventListener("change", function () {
+    var t = progTarget(); if (!t) return;
+    var v = this.value;
+    if (v && v >= t.date) { $("dd-status").textContent = "시작일은 D-day보다 앞이어야 해요."; return; }
+    $("dd-status").textContent = "";
+    setProgress(t, v || null);
+  });
   function renderDday() {
     ddays.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
     var box = $("dday"); box.innerHTML = "";
@@ -907,9 +988,14 @@ html.wall .hd-btn { display: none !important; }
           .then(loadTdDdays)
           .catch(function () { del.disabled = false; $("dd-status").textContent = "투두이스트에서 지우지 못했어요. 다시 시도해 주세요."; });
       });
-      li.append(el("span", null, d.name), el("em", null, d.date.replace(/-/g, ".") + " · " + dlabel(d.date)), del);
+      var tgt = progTarget(), on = !!tgt && ddKey(tgt) === ddKey(d);
+      var star = el("button", "dd-star" + (on ? " on" : ""), on ? "★" : "☆"); star.type = "button";
+      star.title = "진행 막대로 보기"; star.setAttribute("aria-label", d.name + " 진행 막대로 보기"); star.setAttribute("aria-pressed", on ? "true" : "false");
+      star.addEventListener("click", function () { setProgress(d, null); });
+      li.append(star, el("span", null, d.name), el("em", null, d.date.replace(/-/g, ".") + " · " + dlabel(d.date)), del);
       ul.appendChild(li);
     });
+    renderProgress();
   }
   $("dd-form").addEventListener("submit", function (e) {
     e.preventDefault();
@@ -945,7 +1031,6 @@ html.wall .hd-btn { display: none !important; }
   function renderTodos() {
     var ul = $("td-tasks"); ul.innerHTML = "";
     updateCount();
-    $("td-clear").hidden = !todos.some(function (t) { return t.done; });
     $("td-local-label").hidden = !(tdToken && todos.length);
     if (!todos.length) { if (!tdToken) ul.appendChild(el("li", "msg", (document.documentElement.classList.contains("wall") ? "오늘 할 일이 없어요." : "아직 할 일이 없어요. 위 칸에 입력해 추가해 보세요."))); return; }
     todos.forEach(function (t) {
@@ -973,9 +1058,6 @@ html.wall .hd-btn { display: none !important; }
     }
     todos.push({ id: Date.now().toString(36), text: v, done: false });
     inp.value = ""; save(); renderTodos(); inp.focus();
-  });
-  $("td-clear").addEventListener("click", function () {
-    todos = todos.filter(function (t) { return !t.done; }); save(); renderTodos();
   });
   /* ---------- 투두이스트 연동 ---------- */
   var TKEY = "startpage-todoist-token", TD_API = "https://api.todoist.com/api/v1";
@@ -1043,7 +1125,10 @@ html.wall .hd-btn { display: none !important; }
       if (!p) return [];
       return tdFetch("/tasks?project_id=" + encodeURIComponent(p.id) + "&limit=200").then(function (t) {
         return listOf(t).filter(function (x) { return x.due && x.due.date; })
-          .map(function (x) { return { id: String(x.id), name: String(x.content).slice(0, 20), date: x.due.date.slice(0, 10) }; });
+          .map(function (x) {
+            var m = /진행:(\d{4}-\d{2}-\d{2})/.exec(x.description || "");
+            return { id: String(x.id), name: String(x.content).slice(0, 20), date: x.due.date.slice(0, 10), start: m ? m[1] : null, desc: x.description || "" };
+          });
       });
     }).then(function (list) {
       tdDdays = list;
@@ -1161,8 +1246,8 @@ html.wall .hd-btn { display: none !important; }
   if (!state || state.day !== ymdSeoul()) state = { day: ymdSeoul(), qv: QUIZ.length, picks: {}, streak: state ? state.streak || 0 : 0, last: state ? state.last : null, total: state ? state.total || 0 : 0, right: state ? state.right || 0 : 0 };
   function qsave() { try { localStorage.setItem(QKEY, JSON.stringify(state)); } catch (e) {} }
 
+  function allDone() { return qs.every(function (id) { return state.picks[id] != null; }); }
   function renderQuiz() {
-    var idx = qs[qi], q = QUIZ[idx], pick = state.picks[idx];
     var steps = $("qz-steps"); steps.innerHTML = "";
     qs.forEach(function (id, i) {
       var sp = el("span"), pk = state.picks[id];
@@ -1170,6 +1255,22 @@ html.wall .hd-btn { display: none !important; }
       if (i === qi && pk == null) sp.className = "cur";
       steps.appendChild(sp);
     });
+    /* 4번째 칸: 3문제를 다 푼 뒤 보이는 완료 화면 */
+    steps.appendChild(el("span", qi === qs.length ? "cur" : ""));
+    var doneN = qs.filter(function (id) { return state.picks[id] != null; });
+    var okN = doneN.filter(function (id) { return state.picks[id] === QUIZ[id][3]; }).length;
+    $("qz-score").textContent = "오늘 " + okN + " / " + qs.length + (state.streak ? " · 연속 " + state.streak + "일" : "");
+    var endView = qi === qs.length;
+    $("qz-quiz").className = endView ? "card quiz end" : "card quiz";
+    $("qz-done").hidden = !endView;
+    $("qz-prev").disabled = qi === 0;
+    if (endView) {
+      $("qz-done-s").textContent = qs.length + "문제 중 " + okN + "개 정답" + (state.streak ? " · 연속 " + state.streak + "일째" : "") + " · 내일 0시에 새 문제";
+      $("qz-exp").hidden = true; $("qz-choices").innerHTML = "";
+      $("qz-next").disabled = true;
+      return;
+    }
+    var idx = qs[qi], q = QUIZ[idx], pick = state.picks[idx];
     $("qz-cat").textContent = (qi + 1) + " / " + qs.length + " · " + q[0];
     $("qz-q").textContent = q[1];
     var box = $("qz-choices"); box.innerHTML = "";
@@ -1188,7 +1289,7 @@ html.wall .hd-btn { display: none !important; }
           state.streak = state.last === y ? state.streak + 1 : 1;
           state.last = state.day;
         }
-        qsave(); logToday(); renderQuiz();
+        qsave(); renderQuiz();
       });
       box.appendChild(b);
     });
@@ -1197,43 +1298,14 @@ html.wall .hd-btn { display: none !important; }
       exp.hidden = false;
       exp.textContent = (pick === q[3] ? "정답이에요! " : "아쉬워요. 정답은 " + "ABCD".charAt(q[3]) + "입니다. ") + q[4];
     } else exp.hidden = true;
-    $("qz-prev").disabled = qi === 0;
-    $("qz-next").disabled = qi === qs.length - 1;
-    var done = qs.filter(function (id) { return state.picks[id] != null; });
-    var ok = done.filter(function (id) { return state.picks[id] === QUIZ[id][3]; }).length;
-    $("qz-score").textContent = "오늘 " + ok + " / " + qs.length + (state.streak ? " · 연속 " + state.streak + "일" : "");
+    /* 마지막 문제에서는 3문제를 다 풀었을 때만 완료 화면으로 넘어갈 수 있음 */
+    $("qz-next").disabled = qi === qs.length - 1 && !allDone();
   }
-  /* 잔디 기록: 날짜별로 맞힌 개수(0~3)를 이 브라우저에 저장 */
-  var LKEY = "startpage-quiz-log", qlog = {};
-  try { qlog = JSON.parse(localStorage.getItem(LKEY) || "{}") || {}; } catch (e) { qlog = {}; }
-  function logToday() {
-    var done = qs.filter(function (id) { return state.picks[id] != null; });
-    if (!done.length) return;
-    qlog[state.day] = done.filter(function (id) { return state.picks[id] === QUIZ[id][3]; }).length;
-    try { localStorage.setItem(LKEY, JSON.stringify(qlog)); } catch (e) {}
-    renderLog();
-  }
-  function renderLog() {
-    var g = $("qz-grid"); g.innerHTML = "";
-    var t = ymdSeoul().split("-"), today = Date.UTC(+t[0], +t[1] - 1, +t[2]);
-    var dow = new Date(today).getUTCDay(), WEEKS = 26;
-    var first = today - ((WEEKS - 1) * 7 + dow) * 86400000, solved = 0;
-    for (var n = 0; n < WEEKS * 7; n++) {
-      var ms = first + n * 86400000, c = el("i");
-      if (ms > today) { c.className = "x"; g.appendChild(c); continue; }
-      var key = new Date(ms).toISOString().slice(0, 10), v = qlog[key];
-      if (v != null) { solved++; c.className = "l" + Math.min(3, Math.max(0, v)); }
-      if (ms === today) c.className += " today";
-      c.title = key.replace(/-/g, ".") + (v == null ? " · 안 풂" : " · " + v + "개 맞힘");
-      g.appendChild(c);
-    }
-    g.setAttribute("aria-label", "최근 6개월 퀴즈 기록: " + solved + "일 풀었음");
-  }
-  logToday(); renderLog();
   $("qz-prev").addEventListener("click", function () { if (qi > 0) { qi--; renderQuiz(); } });
-  $("qz-next").addEventListener("click", function () { if (qi < qs.length - 1) { qi++; renderQuiz(); } });
-  // 아직 안 푼 첫 문제부터 보여 줍니다.
-  for (var f = 0; f < qs.length; f++) { if (state.picks[qs[f]] == null) { qi = f; break; } qi = qs.length - 1; }
+  $("qz-next").addEventListener("click", function () { if (qi < qs.length - 1 || (qi === qs.length - 1 && allDone())) { qi++; renderQuiz(); } });
+  // 아직 안 푼 첫 문제부터 보여 줍니다. 다 풀었으면 완료 화면부터.
+  qi = qs.length;
+  for (var f = 0; f < qs.length; f++) { if (state.picks[qs[f]] == null) { qi = f; break; } }
   renderQuiz();
 
   // 자정이 지나면 새 문제로 바꿉니다.
@@ -1241,7 +1313,7 @@ html.wall .hd-btn { display: none !important; }
     if (state.day !== ymdSeoul()) {
       qs = todaysQuestions(); qi = 0;
       state = { day: ymdSeoul(), qv: QUIZ.length, picks: {}, streak: state.streak, last: state.last, total: state.total, right: state.right };
-      qsave(); renderQuiz(); renderLog();
+      qsave(); renderQuiz();
     }
   }, 60000);
   // 배경화면 앱이 화면에 다시 보일 때 부르는 함수: 안 보이는 동안 멈춰 있던 시계·날씨·투두이스트를 한 번에 새로 고침
