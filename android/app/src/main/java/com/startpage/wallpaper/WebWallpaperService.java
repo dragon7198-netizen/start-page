@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.util.DisplayMetrics;
 import android.service.wallpaper.WallpaperService;
 import android.view.MotionEvent;
 import android.view.SurfaceHolder;
@@ -51,7 +52,13 @@ public class WebWallpaperService extends WallpaperService {
             WebSettings s = web.getSettings();
             s.setJavaScriptEnabled(true);
             s.setDomStorageEnabled(true);
-            web.setWebViewClient(new WebViewClient());
+            web.setWebViewClient(new WebViewClient() {
+                @Override public void onPageFinished(WebView v, String u) { relayout(); fastUntil = SystemClock.uptimeMillis() + 2000; }
+            });
+            // 페이지를 불러오기 전에 화면 크기를 먼저 정해 둠(크기 0에서 그려진 부분이 찌그러지지 않도록)
+            DisplayMetrics dm = getResources().getDisplayMetrics();
+            width = dm.widthPixels; height = dm.heightPixels;
+            relayout();
             web.loadUrl(currentUrl());
         }
 
@@ -72,9 +79,7 @@ public class WebWallpaperService extends WallpaperService {
         @Override public void onSurfaceChanged(SurfaceHolder holder, int format, int w, int h) {
             super.onSurfaceChanged(holder, format, w, h);
             width = w; height = h;
-            web.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
-                        View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
-            web.layout(0, 0, w, h);
+            relayout();
             fastUntil = SystemClock.uptimeMillis() + 1500;
             drawFrame();
         }
@@ -99,6 +104,14 @@ public class WebWallpaperService extends WallpaperService {
                 if (visible) handler.post(loop);
             }
             return null;
+        }
+
+        private void relayout() {
+            if (web == null || width == 0 || height == 0) return;
+            web.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+            web.layout(0, 0, width, height);
+            web.invalidate();
         }
 
         private void drawFrame() {
