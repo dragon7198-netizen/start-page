@@ -148,6 +148,8 @@ a:focus-visible, input:focus-visible, select:focus-visible, button:focus-visible
 .dd-panel { padding: 16px 18px; border-radius: 8px; border: 1px solid var(--line); background: #131313; font-size: 0.86rem; color: var(--muted); }
 .dd-panel[hidden] { display: none; }
 .dd-panel p { margin: 0 0 10px; }
+.dd-panel .dd-status { margin: 8px 0 0; color: var(--warm); }
+.dd-panel .dd-status:empty { display: none; }
 .dd-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
 .dd-list li { display: flex; align-items: center; gap: 10px; color: var(--ink); }
 .dd-list li span { flex: 1; }
@@ -519,7 +521,7 @@ html.wall .row .quiz { grid-column: auto; grid-row: auto; }
       </nav>
     </div>
     <div class="dd-panel" id="dd-panel" hidden>
-      <p>중요한 날을 적어 두면 시계 아래에 남은 날이 보여요. 여기 적은 건 이 브라우저에만 저장돼요. PC와 태블릿에 같이 보이게 하려면 투두이스트 'D-day' 프로젝트에 기한을 정해 할 일을 추가하세요.</p>
+      <p id="dd-help">중요한 날을 적어 두면 시계 아래에 남은 날이 보여요.</p>
       <ul class="dd-list" id="dd-list"></ul>
       <form class="dd-form" id="dd-form">
         <input type="text" id="dd-name" placeholder="이름 (예: 국시 필기)" aria-label="D-day 이름" maxlength="20" required>
@@ -527,6 +529,7 @@ html.wall .row .quiz { grid-column: auto; grid-row: auto; }
         <button type="submit">추가</button>
         <button type="button" id="dd-close">닫기</button>
       </form>
+      <p class="dd-status" id="dd-status" role="status"></p>
     </div>
     <div class="search" role="search">
       <input type="text" id="q" placeholder="검색어를 입력하세요" aria-label="검색어" autocomplete="off">
@@ -785,16 +788,31 @@ html.wall .row .quiz { grid-column: auto; grid-row: auto; }
       it.append(el("b", null, dlabel(d.date)), el("span", null, d.name));
       box.appendChild(it);
     });
-    var btn = el("button", "dd-edit", ddays.length ? "편집" : "+ D-day 추가");
+    var btn = el("button", "dd-edit", (ddays.length || tdDdays.length) ? "편집" : "+ D-day 추가");
     btn.type = "button";
     btn.addEventListener("click", function () { $("dd-panel").hidden = !$("dd-panel").hidden; if (!$("dd-panel").hidden) $("dd-name").focus(); });
     box.appendChild(btn);
+    /* 안내 문구: 투두이스트 연결 여부에 맞춰 바꿈 */
+    var hasTok = tdToken; if (!hasTok) { try { hasTok = localStorage.getItem("startpage-todoist-token"); } catch (e) {} }
+    $("dd-help").textContent = hasTok
+      ? "여기서 추가하면 투두이스트 'D-day' 프로젝트에 바로 저장돼서 PC와 태블릿 모두에 보여요. 투두이스트 앱에서 추가하거나 지워도 같이 반영돼요."
+      : "중요한 날을 적어 두면 시계 아래에 남은 날이 보여요. 투두이스트를 연결하기 전에는 이 브라우저에만 저장돼요.";
     var ul = $("dd-list"); ul.innerHTML = "";
-    ddays.forEach(function (d) {
+    ddays.map(function (d) { return { d: d, remote: false }; })
+      .concat(tdDdays.map(function (d) { return { d: d, remote: true }; }))
+      .sort(function (a, b) { return a.d.date < b.d.date ? -1 : 1; })
+      .forEach(function (x) {
+      var d = x.d;
       var li = el("li");
       var del = el("button", null, "삭제"); del.type = "button";
       del.setAttribute("aria-label", d.name + " 삭제");
-      del.addEventListener("click", function () { ddays = ddays.filter(function (x) { return x !== d; }); dsave(); renderDday(); });
+      del.addEventListener("click", function () {
+        if (!x.remote) { ddays = ddays.filter(function (y) { return y !== d; }); dsave(); renderDday(); return; }
+        del.disabled = true;
+        tdFetch("/tasks/" + encodeURIComponent(d.id), { method: "DELETE" })
+          .then(loadTdDdays)
+          .catch(function () { del.disabled = false; $("dd-status").textContent = "투두이스트에서 지우지 못했어요. 다시 시도해 주세요."; });
+      });
       li.append(el("span", null, d.name), el("em", null, d.date.replace(/-/g, ".") + " · " + dlabel(d.date)), del);
       ul.appendChild(li);
     });
@@ -803,6 +821,19 @@ html.wall .row .quiz { grid-column: auto; grid-row: auto; }
     e.preventDefault();
     var n = $("dd-name").value.trim(), dt = $("dd-date").value;
     if (!n || !dt) return;
+    $("dd-status").textContent = "";
+    if (tdToken) {
+      var btn = $("dd-form").querySelector("button[type=submit]"); btn.disabled = true;
+      ensureDdProject()
+        .then(function (pid) {
+          return tdFetch("/tasks", { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ content: n, project_id: pid, due_date: dt }) });
+        })
+        .then(function () { $("dd-name").value = ""; $("dd-date").value = ""; return loadTdDdays(); })
+        .catch(function () { $("dd-status").textContent = "투두이스트에 추가하지 못했어요. 잠시 뒤 다시 시도해 주세요."; })
+        .then(function () { btn.disabled = false; });
+      return;
+    }
     ddays.push({ name: n, date: dt }); dsave();
     $("dd-name").value = ""; $("dd-date").value = "";
     renderDday();
@@ -918,13 +949,23 @@ html.wall .row .quiz { grid-column: auto; grid-row: auto; }
       if (!p) return [];
       return tdFetch("/tasks?project_id=" + encodeURIComponent(p.id) + "&limit=200").then(function (t) {
         return listOf(t).filter(function (x) { return x.due && x.due.date; })
-          .map(function (x) { return { name: String(x.content).slice(0, 20), date: x.due.date.slice(0, 10) }; });
+          .map(function (x) { return { id: String(x.id), name: String(x.content).slice(0, 20), date: x.due.date.slice(0, 10) }; });
       });
     }).then(function (list) {
       tdDdays = list;
       try { localStorage.setItem(TDDKEY, JSON.stringify(list)); } catch (e) {}
       renderDday();
     }).catch(function (e) { if (e.message === "auth") throw e; });
+  }
+
+  /* 'D-day' 프로젝트가 없으면 만들어서 그 번호를 돌려줌 */
+  function ensureDdProject() {
+    if (ddProjectId) return Promise.resolve(ddProjectId);
+    return tdFetch("/projects?limit=200").then(function (d) {
+      var p = listOf(d).filter(function (x) { return isDdName(x.name); })[0];
+      if (p) return p;
+      return tdFetch("/projects", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "D-day" }) });
+    }).then(function (p) { ddProjectId = String(p.id); return ddProjectId; });
   }
 
   function loadRemote() {
