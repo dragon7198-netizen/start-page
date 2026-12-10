@@ -455,11 +455,11 @@ a:focus-visible, input:focus-visible, select:focus-visible, button:focus-visible
 /* 해설이 길면 해설 칸 안에서만 스크롤 */
 .qz-exp { max-height: 9.6em; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.2) transparent; }
 /* 3칸 화면: 해설이 카드 높이를 늘리지 않고 남는 공간만 채우게 (한 화면 유지) */
-@media (min-width: 1100px) { .qz-exp { flex: 1 1 0; min-height: 7.4em; max-height: none; } }
+@media (min-width: 1100px) { .qz-exp { flex: 1 1 0; min-height: 5.6em; max-height: none; } }
 /* 배경화면 모드: 스크롤이 안 되니 스크롤 막대 없이 카드 안에 보이는 만큼 표시 */
 html.wall .qz-exp { flex: 0 1 auto; min-height: 0; max-height: none; overflow: hidden; }
-/* 배경화면 모드: 답을 고른 뒤에는 정답과 내가 고른 오답만 남겨 해설이 다 보이게 */
-html.wall .qz-choices button:disabled:not(.right):not(.wrong) { display: none; }
+/* 답을 고른 뒤에는 정답과 내가 고른 오답만 남겨 해설이 한 화면 안에 보이게 (PC·배경화면 모두) */
+.qz-choices button:disabled:not(.right):not(.wrong) { display: none; }
 .qz-nav { margin-top: auto; padding-top: 12px; }
 
 .wx h2 { margin-bottom: 10px; }
