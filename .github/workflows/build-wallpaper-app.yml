@@ -15,6 +15,13 @@ jobs:
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.11.1" }
+      # 서명 키를 빌드마다 새로 만들지 않고 저장해 두고 재사용 → 업데이트를 지우지 않고 덮어 설치 가능
+      # (깃허브 캐시는 7일 넘게 빌드가 없으면 지워질 수 있어서, 그때는 한 번 지우고 다시 설치해야 함)
+      - name: 서명 키 불러오기
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: wallpaper-signing-key-v1
       - name: APK 만들기
         run: gradle -p android assembleDebug --no-daemon
       - name: 릴리스에 올리기
