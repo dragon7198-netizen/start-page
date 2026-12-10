@@ -19,6 +19,7 @@ import android.webkit.WebViewClient;
 public class WebWallpaperService extends WallpaperService {
     static final String PREFS = "settings";
     static final String KEY_URL = "url";
+    static final String KEY_TOKEN = "token";
     static final String DEFAULT_URL = "https://dragon7198-netizen.github.io/start-page/?wall";
 
     @Override public Engine onCreateEngine() { return new WebEngine(); }
@@ -54,10 +55,18 @@ public class WebWallpaperService extends WallpaperService {
             web.loadUrl(currentUrl());
         }
 
-        private String currentUrl() { return prefs.getString(KEY_URL, DEFAULT_URL); }
+        /** 저장된 주소 + 토큰(# 뒤에 붙여서 서버로는 전송되지 않음). */
+        private String currentUrl() {
+            String url = prefs.getString(KEY_URL, DEFAULT_URL);
+            String token = prefs.getString(KEY_TOKEN, "");
+            if (token.isEmpty()) return url;
+            int hash = url.indexOf('#');
+            if (hash >= 0) url = url.substring(0, hash);
+            return url + "#token=" + token;
+        }
 
         @Override public void onSharedPreferenceChanged(SharedPreferences p, String key) {
-            if (KEY_URL.equals(key) && web != null) web.loadUrl(currentUrl());
+            if ((KEY_URL.equals(key) || KEY_TOKEN.equals(key)) && web != null) web.loadUrl(currentUrl());
         }
 
         @Override public void onSurfaceChanged(SurfaceHolder holder, int format, int w, int h) {

@@ -14,11 +14,15 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-/** 주소 바꾸기 + 배경화면으로 설정하기 화면. */
+/** 주소·토큰 저장 + 배경화면으로 설정하기 화면. 토큰은 ●●●로 가려서 보여 줍니다. */
 public class SettingsActivity extends Activity {
+    private SharedPreferences prefs;
+    private TextView tokenState;
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        final SharedPreferences prefs = getSharedPreferences(WebWallpaperService.PREFS, MODE_PRIVATE);
+        prefs = getSharedPreferences(WebWallpaperService.PREFS, MODE_PRIVATE);
+        migrateTokenFromUrl();
         int pad = (int) (24 * getResources().getDisplayMetrics().density);
 
         LinearLayout root = new LinearLayout(this);
@@ -31,11 +35,7 @@ public class SettingsActivity extends Activity {
         title.setTextSize(24);
         root.addView(title);
 
-        TextView help = new TextView(this);
-        help.setText("배경화면에 띄울 주소예요. 투두이스트를 쓰려면 주소 끝에 #token=토큰 을 붙여 저장하세요. 토큰은 이 태블릿에만 저장돼요.");
-        help.setPadding(0, pad / 2, 0, pad / 2);
-        root.addView(help);
-
+        root.addView(label("배경화면에 띄울 주소", pad));
         final EditText url = new EditText(this);
         url.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         url.setText(prefs.getString(WebWallpaperService.KEY_URL, WebWallpaperService.DEFAULT_URL));
@@ -45,9 +45,11 @@ public class SettingsActivity extends Activity {
         save.setText("주소 저장");
         save.setOnClickListener(v -> {
             String u = url.getText().toString().trim();
-            if (!u.startsWith("https://")) { Toast.makeText(this, "https:// 로 시작하는 주소를 넣어 주세요", Toast.LENGTH_SHORT).show(); return; }
+            if (!u.startsWith("https://")) { toast("https:// 로 시작하는 주소를 넣어 주세요"); return; }
+            if (u.contains("#")) u = u.substring(0, u.indexOf('#')); // 토큰은 아래 칸에서만 받음
+            url.setText(u);
             prefs.edit().putString(WebWallpaperService.KEY_URL, u).apply();
-            Toast.makeText(this, "저장했어요", Toast.LENGTH_SHORT).show();
+            toast("주소를 저장했어요");
         });
         root.addView(save);
 
@@ -59,6 +61,36 @@ public class SettingsActivity extends Activity {
         });
         root.addView(reset);
 
+        root.addView(label("투두이스트 토큰 (이 태블릿에만 저장, 백업에도 포함되지 않아요)", pad));
+        tokenState = new TextView(this);
+        root.addView(tokenState);
+        final EditText token = new EditText(this);
+        token.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        token.setHint("새 토큰 붙여 넣기");
+        root.addView(token);
+
+        Button saveToken = new Button(this);
+        saveToken.setText("토큰 저장");
+        saveToken.setOnClickListener(v -> {
+            String t = token.getText().toString().trim();
+            if (!t.matches("[A-Za-z0-9]+")) { toast("토큰을 다시 확인해 주세요"); return; }
+            prefs.edit().putString(WebWallpaperService.KEY_TOKEN, t).apply();
+            token.setText("");
+            showTokenState();
+            toast("토큰을 저장했어요");
+        });
+        root.addView(saveToken);
+
+        Button clearToken = new Button(this);
+        clearToken.setText("토큰 지우기");
+        clearToken.setOnClickListener(v -> {
+            prefs.edit().remove(WebWallpaperService.KEY_TOKEN).apply();
+            showTokenState();
+            toast("토큰을 지웠어요. 배경화면에서도 투두이스트 연결이 끊겨요.");
+        });
+        root.addView(clearToken);
+        showTokenState();
+
         Button apply = new Button(this);
         apply.setText("배경화면으로 설정하기");
         apply.setOnClickListener(v -> {
@@ -69,6 +101,33 @@ public class SettingsActivity extends Activity {
         });
         root.addView(apply);
 
-        setContentView(root);
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.addView(root);
+        setContentView(scroll);
     }
+
+    /** 예전 방식(주소 끝 #token=)으로 저장된 토큰을 토큰 칸으로 옮기고 주소에서는 지움. */
+    private void migrateTokenFromUrl() {
+        String u = prefs.getString(WebWallpaperService.KEY_URL, WebWallpaperService.DEFAULT_URL);
+        int i = u.indexOf("#token=");
+        if (i < 0) return;
+        String t = u.substring(i + 7).replaceAll("[^A-Za-z0-9].*$", "");
+        SharedPreferences.Editor e = prefs.edit().putString(WebWallpaperService.KEY_URL, u.substring(0, i));
+        if (!t.isEmpty()) e.putString(WebWallpaperService.KEY_TOKEN, t);
+        e.apply();
+    }
+
+    private void showTokenState() {
+        String t = prefs.getString(WebWallpaperService.KEY_TOKEN, "");
+        tokenState.setText(t.isEmpty() ? "저장된 토큰 없음" : "저장됨: ●●●●●●" + t.substring(Math.max(0, t.length() - 4)));
+    }
+
+    private TextView label(String text, int pad) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setPadding(0, pad, 0, pad / 4);
+        return tv;
+    }
+
+    private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
 }
