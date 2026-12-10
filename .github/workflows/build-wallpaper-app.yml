@@ -21,9 +21,14 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
-          key: wallpaper-signing-key-v1
+          key: wallpaper-signing-key-v2
       - name: APK 만들기
         run: gradle -p android assembleDebug --no-daemon
+      - name: 설치 파일 검사(서명·정보)
+        run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/apksigner verify --verbose android/app/build/outputs/apk/debug/app-debug.apk
+          $BT/aapt2 dump badging android/app/build/outputs/apk/debug/app-debug.apk | head -5
       - name: 릴리스에 올리기
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
