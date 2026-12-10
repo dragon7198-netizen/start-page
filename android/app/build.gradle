@@ -9,5 +9,17 @@ android {
         versionCode 6
         versionName "1.5"
     }
+    // 깃허브 빌드에서는 캐시해 둔 같은 서명 키를 써서, 업데이트를 지우지 않고 덮어 설치할 수 있게 함
+    def ciKey = rootProject.file("../ci-signing/wallpaper.keystore")
+    if (ciKey.exists()) {
+        signingConfigs {
+            debug {
+                storeFile ciKey
+                storePassword "android"
+                keyAlias "wallpaper"
+                keyPassword "android"
+            }
+        }
+    }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
