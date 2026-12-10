@@ -499,6 +499,59 @@ html.wall .row .quiz { grid-column: auto; grid-row: auto; }
   html.wall .row .quiz { grid-column: 1 / -1; grid-row: 2; }
   html.wall .row .qz-choices { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
+/* ── 카드 머리의 작은 아이콘 버튼 (모든 카드 같은 모양) ── */
+.td-actions button.hd-btn, .hd-btn {
+  display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; flex: none;
+  border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer;
+}
+.td-actions button.hd-btn:hover, .hd-btn:hover { background: transparent; color: var(--ink); border-color: var(--line-strong); }
+.hd-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.hd-btn:disabled { opacity: .4; cursor: default; }
+.wx-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.wx-head h2 { margin: 0 !important; }
+html.wall .hd-btn { display: none !important; }
+
+/* ── 시간별 날씨: 지금부터 6시간 ── */
+.hours { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; font-variant-numeric: tabular-nums; }
+.hours:empty { display: none; }
+.hours li { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 0 4px; border-radius: 6px; border: 1px solid transparent; font-size: 0.72rem; color: var(--muted); }
+.hours li.now { border-color: var(--line-strong); color: var(--ink); }
+.hours li svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; color: var(--ink); }
+.hours li b { font-size: 0.86rem; font-weight: 700; color: var(--ink); }
+.cond .aq-g { color: var(--ink); font-weight: 700; }
+.cond .aq-g.lv-bad, .cond .aq-g.lv-worst { color: var(--warm); }
+.now { gap: 14px; }
+.temp { font-size: 2.7rem; }
+.wx-ico { width: 44px; height: 44px; }
+.wx-ico svg { width: 21px; height: 21px; }
+.cond { margin-top: 4px; letter-spacing: 0.02em; }
+.hilo { margin: 10px 0 8px; }
+.next { line-height: 1.45; }
+
+/* ── 퀴즈 잔디 기록 (최근 26주) ── */
+/* 이전·다음 버튼 사이 가운데에 놓음 */
+.qz-nav { align-items: flex-end; }
+.qz-log { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; overflow: hidden; }
+.qz-grid { display: grid; grid-template-rows: repeat(7, 7px); grid-auto-flow: column; grid-auto-columns: 7px; gap: 2px; }
+.qz-grid i, .qz-legend i { display: block; width: 7px; height: 7px; border-radius: 2px; background: rgba(255, 255, 255, .06); }
+.qz-grid i.x { background: transparent; }
+.qz-grid i.l1, .qz-legend i.l1 { background: rgba(159, 201, 173, .32); }
+.qz-grid i.l2, .qz-legend i.l2 { background: rgba(159, 201, 173, .6); }
+.qz-grid i.l3, .qz-legend i.l3 { background: var(--good); }
+.qz-grid i.today { outline: 1px solid var(--line-strong); outline-offset: 1px; }
+.qz-legend { display: flex; align-items: center; gap: 3px; font-size: 0.68rem; color: var(--faint); letter-spacing: 0.04em; white-space: nowrap; }
+.qz-legend span { margin-right: 5px; }
+.qz-nav { padding-top: 10px; }
+.qz-choices button { padding: 6px 14px; }
+.next li.head { display: none; }
+.next { line-height: 1.4; }
+.hours li { padding: 3px 0 2px; gap: 1px; }
+.hours { margin-top: 10px; }
+.wx-head { margin-bottom: 6px; }
+.temp { font-size: 2.45rem; }
+.hilo { margin: 8px 0 4px; }
+.next { padding-top: 8px; }
+.hours li { font-size: 0.7rem; }
 </style>
 </head>
 <body>
@@ -558,7 +611,7 @@ html.wall .row .quiz { grid-column: auto; grid-row: auto; }
       <div class="td-actions">
         <span class="td-count" id="td-count"></span>
         <button type="button" id="td-connect">투두이스트 연결</button>
-        <button type="button" id="td-clear">완료한 일 지우기</button>
+        <button type="button" id="td-clear" class="hd-btn" title="완료한 일 지우기" aria-label="완료한 일 지우기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/></svg></button>
       </div>
     </div>
     <div class="td-panel" id="td-panel" hidden>
@@ -597,11 +650,18 @@ html.wall .row .quiz { grid-column: auto; grid-row: auto; }
       <p class="qz-exp" id="qz-exp" hidden></p>
       <div class="qz-nav">
         <button type="button" id="qz-prev">이전 문제</button>
+        <div class="qz-log">
+          <div class="qz-grid" id="qz-grid" role="img" aria-label="최근 6개월 퀴즈 기록"></div>
+          <div class="qz-legend" aria-hidden="true"><span>퀴즈 기록 · 6개월</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i></div>
+        </div>
         <button type="button" id="qz-next">다음 문제</button>
       </div>
     </section>
     <section class="card wx" aria-labelledby="wx-h">
-      <h2 id="wx-h">서울 날씨</h2>
+      <div class="wx-head">
+        <h2 id="wx-h">서울 날씨</h2>
+        <button type="button" id="wx-refresh" class="hd-btn" title="날씨 새로고침" aria-label="날씨 새로고침"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5M20 20v-4h-4"/></svg></button>
+      </div>
       <div class="now">
         <span id="wx-ico" class="wx-ico" aria-hidden="true"></span>
         <div>
@@ -609,8 +669,8 @@ html.wall .row .quiz { grid-column: auto; grid-row: auto; }
           <p class="cond" id="cond">불러오는 중…</p>
         </div>
       </div>
+      <ol class="hours" id="hours" aria-label="시간별 날씨"></ol>
       <p class="hilo" id="hilo"></p>
-      <p class="aq" id="aq"></p>
       <ul class="next" id="next" aria-label="1주일 예보"></ul>
     </section>
   </div>
@@ -701,6 +761,7 @@ html.wall .row .quiz { grid-column: auto; grid-row: auto; }
   function loadWeather() {
     var url = "https://api.open-meteo.com/v1/forecast?latitude=" + PLACE.lat + "&longitude=" + PLACE.lon +
       "&current=temperature_2m,weather_code,is_day" +
+      "&hourly=temperature_2m,weather_code,is_day" +
       "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
       "&timezone=Asia%2FSeoul&forecast_days=8";
     return fetch(url).then(function (res) {
@@ -711,7 +772,23 @@ html.wall .row .quiz { grid-column: auto; grid-row: auto; }
       var w = wmo(cur.weather_code, cur.is_day === 1);
       $("wx-ico").innerHTML = ICONS[w[0]];
       $("cur").textContent = r(cur.temperature_2m);
-      $("cond").textContent = w[1] + " · 현재";
+      $("cond").textContent = w[1];
+      showAir();
+      /* 시간별: 지금 시간부터 6칸 */
+      var hl = d.hourly, hb = $("hours"); hb.innerHTML = "";
+      if (hl && hl.time) {
+        var nowH = (cur.time || "").slice(0, 13), start = -1;
+        for (var k = 0; k < hl.time.length; k++) { if (hl.time[k].slice(0, 13) === nowH) { start = k; break; } }
+        if (start < 0) start = 0;
+        for (var j = start; j < Math.min(start + 6, hl.time.length); j++) {
+          var hh = +hl.time[j].slice(11, 13), hw = wmo(hl.weather_code[j], hl.is_day[j] === 1);
+          var hli = el("li", j === start ? "now" : null);
+          hli.title = hw[1];
+          var ic = el("span"); ic.innerHTML = ICONS[hw[0]];
+          hli.append(el("span", null, j === start ? "지금" : (hh === 0 ? "자정" : (hh < 12 ? "오전 " + hh : (hh === 12 ? "낮 12" : "오후 " + (hh - 12))) )), ic, el("b", null, r(hl.temperature_2m[j]) + "°"));
+          hb.appendChild(hli);
+        }
+      }
       $("hilo").innerHTML = "";
       var hi = el("span", null, "오늘 최고 "); hi.appendChild(el("b", null, r(dl.temperature_2m_max[0]) + "°"));
       var lo = el("span", null, "최저 "); lo.appendChild(el("i", null, r(dl.temperature_2m_min[0]) + "°"));
@@ -755,21 +832,29 @@ html.wall .row .quiz { grid-column: auto; grid-row: auto; }
       var c = d.current || {}, p10 = c.pm10, p25 = c.pm2_5;
       if (p10 == null && p25 == null) throw new Error("empty");
       var g = Math.max(p10 == null ? 0 : grade(p10, [30, 80, 150]), p25 == null ? 0 : grade(p25, [15, 35, 75]));
-      var box = $("aq"); box.innerHTML = "";
-      var lead = el("span", null, "미세먼지 "); lead.appendChild(el("b", AQ_CLS[g], AQ_NAMES[g]));
-      box.append(lead,
-        el("span", null, "PM10 " + (p10 == null ? "-" : r(p10))),
-        el("span", null, "초미세 " + (p25 == null ? "-" : r(p25))),
-        el("small", null, "㎍/㎥"));
-    }).catch(function () {
-      $("aq").textContent = "미세먼지 정보를 불러오지 못했어요.";
-    });
+      air = { g: g, tip: "PM10 " + (p10 == null ? "-" : r(p10)) + " · 초미세(PM2.5) " + (p25 == null ? "-" : r(p25)) + " ㎍/㎥" };
+      showAir();
+    }).catch(function () { air = null; showAir(); });
+  }
+  /* 미세먼지는 날씨 상태 옆에 한 줄로: "구름 조금 · 미세먼지 보통" (숫자는 마우스를 올리면 보임) */
+  var air = null;
+  function showAir() {
+    var c = $("cond"), old = c.querySelector(".aq-wrap");
+    if (old) old.remove();
+    if (!air || /불러오/.test(c.textContent)) return;
+    var w = el("span", "aq-wrap", " · 미세먼지 ");
+    var b = el("span", "aq-g " + AQ_CLS[air.g], AQ_NAMES[air.g]);
+    w.title = air.tip; w.appendChild(b); c.appendChild(w);
   }
 
   /* ---------- 날씨 새로고침 ---------- */
   loadWeather();
   loadAir();
   setInterval(function () { loadWeather(); loadAir(); }, REFRESH_MIN * 60000);
+  $("wx-refresh").addEventListener("click", function () {
+    var b = this; b.disabled = true;
+    Promise.all([loadWeather(), loadAir()]).then(function () { b.disabled = false; }, function () { b.disabled = false; });
+  });
 
   /* ===================== D-day (이 브라우저에 저장) ===================== */
   var DKEY = "startpage-ddays";
@@ -1103,7 +1188,7 @@ html.wall .row .quiz { grid-column: auto; grid-row: auto; }
           state.streak = state.last === y ? state.streak + 1 : 1;
           state.last = state.day;
         }
-        qsave(); renderQuiz();
+        qsave(); logToday(); renderQuiz();
       });
       box.appendChild(b);
     });
@@ -1118,6 +1203,33 @@ html.wall .row .quiz { grid-column: auto; grid-row: auto; }
     var ok = done.filter(function (id) { return state.picks[id] === QUIZ[id][3]; }).length;
     $("qz-score").textContent = "오늘 " + ok + " / " + qs.length + (state.streak ? " · 연속 " + state.streak + "일" : "");
   }
+  /* 잔디 기록: 날짜별로 맞힌 개수(0~3)를 이 브라우저에 저장 */
+  var LKEY = "startpage-quiz-log", qlog = {};
+  try { qlog = JSON.parse(localStorage.getItem(LKEY) || "{}") || {}; } catch (e) { qlog = {}; }
+  function logToday() {
+    var done = qs.filter(function (id) { return state.picks[id] != null; });
+    if (!done.length) return;
+    qlog[state.day] = done.filter(function (id) { return state.picks[id] === QUIZ[id][3]; }).length;
+    try { localStorage.setItem(LKEY, JSON.stringify(qlog)); } catch (e) {}
+    renderLog();
+  }
+  function renderLog() {
+    var g = $("qz-grid"); g.innerHTML = "";
+    var t = ymdSeoul().split("-"), today = Date.UTC(+t[0], +t[1] - 1, +t[2]);
+    var dow = new Date(today).getUTCDay(), WEEKS = 26;
+    var first = today - ((WEEKS - 1) * 7 + dow) * 86400000, solved = 0;
+    for (var n = 0; n < WEEKS * 7; n++) {
+      var ms = first + n * 86400000, c = el("i");
+      if (ms > today) { c.className = "x"; g.appendChild(c); continue; }
+      var key = new Date(ms).toISOString().slice(0, 10), v = qlog[key];
+      if (v != null) { solved++; c.className = "l" + Math.min(3, Math.max(0, v)); }
+      if (ms === today) c.className += " today";
+      c.title = key.replace(/-/g, ".") + (v == null ? " · 안 풂" : " · " + v + "개 맞힘");
+      g.appendChild(c);
+    }
+    g.setAttribute("aria-label", "최근 6개월 퀴즈 기록: " + solved + "일 풀었음");
+  }
+  logToday(); renderLog();
   $("qz-prev").addEventListener("click", function () { if (qi > 0) { qi--; renderQuiz(); } });
   $("qz-next").addEventListener("click", function () { if (qi < qs.length - 1) { qi++; renderQuiz(); } });
   // 아직 안 푼 첫 문제부터 보여 줍니다.
@@ -1129,7 +1241,7 @@ html.wall .row .quiz { grid-column: auto; grid-row: auto; }
     if (state.day !== ymdSeoul()) {
       qs = todaysQuestions(); qi = 0;
       state = { day: ymdSeoul(), qv: QUIZ.length, picks: {}, streak: state.streak, last: state.last, total: state.total, right: state.right };
-      qsave(); renderQuiz();
+      qsave(); renderQuiz(); renderLog();
     }
   }, 60000);
   // 배경화면 앱이 화면에 다시 보일 때 부르는 함수: 안 보이는 동안 멈춰 있던 시계·날씨·투두이스트를 한 번에 새로 고침
